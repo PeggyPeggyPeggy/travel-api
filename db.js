@@ -1,14 +1,16 @@
-const data = {
-  places: [
-    { id: '1', name: '七星潭', city: '花蓮' },
-    { id: '2', name: '草悟道', city: '台中' }
-  ]
-}
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 export async function read(name) {
-  return data[name] ?? []
+  try {
+    return JSON.parse(await readFile(`data/${name}.json`, 'utf8'))
+  } catch (err) {
+    if (err.code === 'ENOENT') return []
+    throw err
+  }
 }
 
 export async function write(name, rows) {
-  data[name] = rows
+  await mkdir('data', { recursive: true })
+  const text = JSON.stringify(rows, null, 2)
+  await writeFile(`data/${name}.json`, text)
 }
