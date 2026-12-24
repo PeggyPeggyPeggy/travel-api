@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旅行計畫｜API 測試頁</title>
+<style>
+:root{--bg:#fbf7f1;--paper:#fffdf9;--ink:#2b2420;--mute:#6f6259;--acc:#d9480f;--acc2:#fff0e4;--line:#e0d2c3;--ok:#23724a;--bad:#c62828;--code:#2a2320;--codeink:#f7efe6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+header{padding:.8rem 1.4rem;border-bottom:1px solid var(--line);background:var(--paper)}
+h1{margin:0;font-size:1.3rem}h1 span{color:var(--acc)}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.2rem;padding:1.2rem 1.4rem;max-width:1500px;margin:auto}
+section{background:var(--paper);border:1px solid var(--line);border-radius:.8rem;padding:1rem 1.2rem;margin-bottom:1rem}
+h2{margin:0 0 .6rem;font-size:1.1rem;color:var(--acc)}
+form,.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+input,select,textarea{font:inherit;padding:.4rem .6rem;border:1px solid var(--line);border-radius:.4rem;background:#fff;color:inherit;min-width:0}
+input[type=number]{width:6.5rem}
+textarea{width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9rem;min-height:4.5rem;margin-top:.5rem}
+button{font:inherit;font-weight:700;padding:.4rem .9rem;border:0;border-radius:.4rem;background:var(--acc);color:#fff;cursor:pointer}
+button.g{background:#eadccd;color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #1a5fb4;outline-offset:1px}
+ul{list-style:none;margin:.7rem 0 0;padding:0}
+li{display:flex;gap:.5rem;align-items:center;justify-content:space-between;padding:.45rem 0;border-top:1px solid var(--line)}
+li span{min-width:0;overflow-wrap:anywhere}
+li .row{flex:none}
+.mute{color:var(--mute);font-size:.9rem}
+.state{margin:.7rem 0 0;padding:.6rem .8rem;background:var(--acc2);border-radius:.5rem;font-size:.92rem;overflow-wrap:anywhere}
+.state code{font-size:.85rem}
+pre{margin:.3rem 0 .7rem;background:var(--code);color:var(--codeink);border-radius:.5rem;padding:.6rem .8rem;white-space:pre-wrap;overflow-wrap:anywhere;font:.88rem/1.5 ui-monospace,Menlo,Consolas,monospace}
+aside{position:sticky;top:1rem;align-self:start;max-height:calc(100vh - 2rem);overflow:auto}
+details{border-top:1px solid var(--line);padding:.5rem 0}
+summary{cursor:pointer;font-weight:700;overflow-wrap:anywhere}
+.code{display:inline-block;min-width:3.2rem;text-align:center;border-radius:.3rem;color:#fff;background:var(--ok);padding:0 .4rem;margin-right:.4rem}
+.code.bad{background:var(--bad)}
+.lb{font-weight:700;font-size:.88rem;color:var(--mute)}
+#warn{background:#fdeaea;color:var(--bad);font-weight:700;padding:.7rem 1.4rem}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
+</style>
+</head>
+<body>
+<header><h1>旅行計畫 <span>API 測試頁</span></h1><div class="mute">左邊操作，右邊看每次送出的請求與收到的回應。還沒寫的 API 會顯示 404，是正常的。</div></header>
+<div id="warn" hidden>請放進專案的 public 資料夾，啟動伺服器後用 http://localhost:3000 開啟。</div>
+<main>
+<div>
+  <section>
+    <h2>自由請求</h2>
+    <form id="fFree">
+      <select id="method" aria-label="方法"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
+      <input id="path" aria-label="路徑" value="/api/health" style="flex:1">
+      <button>送出</button>
+    </form>
+    <textarea id="body" aria-label="請求內容（JSON）" placeholder='POST 與 PUT 的內容，例如 {"name":"太魯閣","city":"花蓮"}'></textarea>
+  </section>
+  <section>
+    <h2>景點（公開）</h2>
+    <form id="fPlace"><input id="pName" placeholder="名稱" aria-label="景點名稱"><input id="pCity" placeholder="城市" aria-label="城市"><button>新增景點</button><button class="g" type="button" id="loadPlaces">重新載入</button></form>
+    <ul id="places"><li class="mute">還沒載入，按「重新載入」看景點清單</li></ul>
+  </section>
+  <section>
+    <h2>帳號</h2>
+    <form id="fAuth"><input id="email" type="text" placeholder="email" aria-label="email" autocomplete="username"><input id="password" type="password" placeholder="密碼（至少 8 個字）" aria-label="密碼" autocomplete="current-password"><button type="button" id="register" class="g">註冊</button><button>登入</button></form>
+    <div class="state" id="authState"></div>
+    <div class="row" style="margin-top:.6rem"><label><input type="checkbox" id="useToken" checked> 請求帶上 token</label><button class="g" type="button" id="me">我是誰</button><button class="g" type="button" id="breakToken">竄改 token</button><button class="g" type="button" id="logout">登出</button></div>
+  </section>
+  <section>
+    <h2>旅行計畫（需登入）</h2>
+    <form id="fTrip"><input id="tPlace" placeholder="地點" aria-label="地點"><input id="tDays" type="number" placeholder="天數" aria-label="天數"><input id="tBudget" type="number" placeholder="預算" aria-label="預算"><button id="tSave">新增計畫</button><button class="g" type="button" id="tCancel" hidden>取消修改</button><button class="g" type="button" id="loadTrips">重新載入</button></form>
+    <ul id="trips"><li class="mute">還沒載入，登入後按「重新載入」看旅行計畫</li></ul>
+  </section>
+</div>
+<aside><section>
+  <div class="row" style="justify-content:space-between"><h2>請求與回應</h2><button class="g" type="button" id="clear">清空</button></div>
+  <div id="log" aria-live="polite"><p class="mute">還沒有請求，先在左邊按一個按鈕。</p></div>
+</section></aside>
+</main>
+<script>
+const $ = (id) => document.getElementById(id)
+const KEY = 'travel-api-token'
+let token = sessionStorage.getItem(KEY) || ''
+let editing = null
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag)
+  if (text !== undefined) e.textContent = text
+  if (cls) e.className = cls
+  return e
+}
+
+async function api(method, path, body) {
+  const headers = {}
+  let payload
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    payload = typeof body === 'string' ? body : JSON.stringify(body)
+  }
+  if (token && $('useToken').checked) headers.Authorization = `Bearer ${token}`
+  const entry = { method, path, headers, payload }
+  try {
+    const res = await fetch(path, { method, headers, body: payload, cache: 'no-store' })
+    const text = await res.text()
+    let data = text
+    try { data = JSON.parse(text) } catch {}
+    record(entry, { status: res.status, statusText: res.statusText, headers: [...res.headers], text, data })
+    return { ok: res.ok, status: res.status, data }
+  } catch (err) {
+    record(entry, { status: '失敗', statusText: '連不到伺服器，確認終端機的 npm run dev 還在跑', headers: [], text: '', data: '' })
+    return { ok: false, status: 0, data: null }
+  }
+}
+
+function record(req, res) {
+  const log = $('log')
+  if (!log.querySelector('details')) log.replaceChildren()
+  log.querySelectorAll('details').forEach((d) => { d.open = false })
+  const d = el('details')
+  d.open = true
+  const s = el('summary')
+  s.append(el('span', String(res.status), 'code' + (res.status >= 200 && res.status < 400 ? '' : ' bad')), `${req.method} ${req.path}`)
+  const lines = [`${req.method} ${req.path}`, ...Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`)]
+  if (req.payload) lines.push('', /password/.test(req.payload) ? req.payload.replace(/("password"\s*:\s*)"[^"]*"/, '$1"********"') : req.payload)
+  const keep = res.headers.filter(([k]) => /^(content-type|content-length|x-(?!powered-by).*)$/i.test(k)).map(([k, v]) => `${k}: ${v}`)
+  const out = [`${res.status} ${res.statusText}`, ...keep]
+  if (res.text) out.push('', typeof res.data === 'string' ? res.text : JSON.stringify(res.data, null, 2))
+  d.append(s, el('div', '送出的請求', 'lb'), el('pre', lines.join('\n')), el('div', '收到的回應', 'lb'), el('pre', out.join('\n')))
+  log.prepend(d)
+  while (log.children.length > 30) log.lastChild.remove()
+}
+
+function payloadOf(t) {
+  try {
+    const b = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))))
+  } catch { return null }
+}
+
+function setToken(t) {
+  token = t
+  if (t) sessionStorage.setItem(KEY, t)
+  else sessionStorage.removeItem(KEY)
+  const box = $('authState')
+  box.replaceChildren()
+  if (!t) return box.append('目前沒有 token，還沒登入。')
+  const p = payloadOf(t)
+  box.append(el('div', p ? `token 裡的內容（只是解碼，不用金鑰就看得到）` : 'token 已經損壞，解不開內容'))
+  if (p) {
+    box.append(el('code', JSON.stringify(p)))
+    if (p.exp) box.append(el('div', `到期時間：${new Date(p.exp * 1000).toLocaleString('zh-TW')}`))
+  }
+}
+
+async function loadPlaces() {
+  const r = await api('GET', '/api/places')
+  const ul = $('places')
+  ul.replaceChildren()
+  if (!r.ok || !Array.isArray(r.data)) return ul.append(el('li', r.status === 404 ? '這個 API 還沒寫' : '讀取失敗'))
+  if (!r.data.length) ul.append(el('li', '目前沒有景點'))
+  r.data.forEach((p) => ul.append(el('li', `${p.name}（${p.city}）`)))
+}
+
+async function loadTrips() {
+  const r = await api('GET', '/api/trips')
+  const ul = $('trips')
+  ul.replaceChildren()
+  if (!r.ok || !Array.isArray(r.data)) return ul.append(el('li', r.status === 401 ? '請先登入' : r.status === 404 ? '這個 API 還沒寫' : '讀取失敗'))
+  if (!r.data.length) ul.append(el('li', '目前沒有旅行計畫'))
+  const mine = payloadOf(token)?.sub
+  r.data.forEach((t) => {
+    const li = el('li')
+    const act = el('div', undefined, 'row')
+    const edit = el('button', '修改', 'g')
+    const del = el('button', '刪除', 'g')
+    edit.onclick = () => {
+      editing = t.id
+      $('tPlace').value = t.place; $('tDays').value = t.days; $('tBudget').value = t.budget
+      $('tSave').textContent = '儲存修改'; $('tCancel').hidden = false; $('tPlace').focus()
+    }
+    del.onclick = async () => { await api('DELETE', `/api/trips/${t.id}`); loadTrips() }
+    act.append(edit, del)
+    li.append(el('span', `${t.place}｜${t.days} 天｜預算 ${t.budget}${mine && t.ownerId !== mine ? '｜別人的計畫' : ''}`), act)
+    ul.append(li)
+  })
+}
+
+function tripHint() {
+  $('trips').replaceChildren(el('li', token ? '還沒載入，按「重新載入」看旅行計畫' : '還沒載入，登入後按「重新載入」看旅行計畫', 'mute'))
+}
+
+function resetTrip() {
+  editing = null
+  $('fTrip').reset()
+  $('tSave').textContent = '新增計畫'; $('tCancel').hidden = true
+}
+
+$('fFree').onsubmit = (e) => {
+  e.preventDefault()
+  // 貼上「GET /api/...」整串時，自動拆成方法與路徑
+  const pasted = $('path').value.trim().match(/^(GET|POST|PUT|DELETE)\s+(\S.*)$/i)
+  if (pasted) {
+    $('method').value = pasted[1].toUpperCase()
+    $('path').value = pasted[2]
+  }
+  const m = $('method').value
+  const b = $('body').value.trim()
+  api(m, $('path').value.trim() || '/', (m === 'POST' || m === 'PUT') && b ? b : undefined)
+}
+$('fPlace').onsubmit = async (e) => {
+  e.preventDefault()
+  const r = await api('POST', '/api/places', { name: $('pName').value.trim(), city: $('pCity').value.trim() })
+  if (r.ok) { $('fPlace').reset(); loadPlaces() }
+}
+const account = () => ({ email: $('email').value.trim(), password: $('password').value })
+$('register').onclick = () => api('POST', '/api/auth/register', account())
+$('fAuth').onsubmit = async (e) => {
+  e.preventDefault()
+  const r = await api('POST', '/api/auth/login', account())
+  if (r.ok && r.data?.token) { setToken(r.data.token); resetTrip(); tripHint() }
+}
+$('me').onclick = () => api('GET', '/api/auth/me')
+$('logout').onclick = () => { setToken(''); resetTrip(); tripHint() }
+$('breakToken').onclick = () => {
+  if (!token) return
+  const parts = token.split('.')
+  const s = parts[2] || ''
+  parts[2] = (s[0] === 'A' ? 'B' : 'A') + s.slice(1)
+  setToken(parts.join('.'))
+}
+$('fTrip').onsubmit = async (e) => {
+  e.preventDefault()
+  const num = (id) => ($(id).value === '' ? null : Number($(id).value))
+  const body = { place: $('tPlace').value.trim(), days: num('tDays'), budget: num('tBudget') }
+  const r = editing ? await api('PUT', `/api/trips/${editing}`, body) : await api('POST', '/api/trips', body)
+  if (r.ok) { resetTrip(); loadTrips() }
+}
+$('tCancel').onclick = resetTrip
+$('loadPlaces').onclick = loadPlaces
+$('loadTrips').onclick = loadTrips
+$('clear').onclick = () => $('log').replaceChildren(el('p', '還沒有請求，先在左邊按一個按鈕。', 'mute'))
+$('warn').hidden = location.protocol !== 'file:'
+setToken(token)
+tripHint()
+</script>
+</body>
+</html>
